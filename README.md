@@ -10,7 +10,7 @@
 
 ## Скачать
 
-Готовый мод — в [релизах](https://github.com/kowal1111/blmarket/releases). Положи `blmarket-1.0.0.jar` в папку `mods` (нужен только на клиенте).
+Готовый мод — в [релизах](https://github.com/kowal1111/blmarket/releases). Положи jar в папку `mods` (нужен только на клиенте).
 
 ## Сборка
 

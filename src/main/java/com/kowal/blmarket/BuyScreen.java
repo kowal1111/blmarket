@@ -304,8 +304,8 @@ public class BuyScreen extends Screen {
         String ctaText = busy ? "Отправка…" : (lot.isAuction()
                 ? "Поставить " + (c > 0 ? MarketScreen.money(c) : "")
                 : "Купить за " + MarketScreen.money(lot.price()));
-        Theme.drawGoldButton(g, font, okX, btnY, okW, btnH, ctaText,
-                Theme.inside(mx, my, okX, btnY, okW, btnH), canSubmit, false, lot.id());
+        Theme.drawActionButton(g, font, okX, btnY, okW, btnH, ctaText,
+                Theme.inside(mx, my, okX, btnY, okW, btnH), canSubmit, lot.isAuction(), false, lot.id());
 
         // Render borderless EditBox text at z = +300
         super.render(g, mx, my, pt);
