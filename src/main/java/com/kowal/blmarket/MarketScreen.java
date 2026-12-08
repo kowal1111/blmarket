@@ -935,11 +935,13 @@ public class MarketScreen extends Screen {
         // Subtle separator hairline between item info and bottom price/action bar
         g.fill(cx + 5, cy + 36, cx + cw - 5, cy + 37, 0x14FFFFFF);
 
-        // Bottom Bar (cy + 39, h = 15): Left Gold Price + Right Tactile CTA Button
+        // Bottom Bar (cy + 39, h = 15): Left Gold Price + Sky-Blue "Инфо" button + Gold "Купить"/"Ставка" button
         int botY = cy + 39;
         int botH = 15;
-        int ctaW = mine(l) ? 58 : 62;
+        int ctaW = 54;
         int ctaX = cx + cw - 5 - ctaW;
+        int infoW = 38;
+        int infoX = ctaX - 3 - infoW;
 
         // Price block on the left
         String priceNum = money(shownPrice(l));
@@ -947,12 +949,16 @@ public class MarketScreen extends Screen {
         g.drawString(font, priceNum, cx + 15, botY + 4, Theme.GOLD, false);
         int afterPriceX = cx + 15 + font.width(priceNum);
         String unitOrBids = auction && l.bidCount() > 0 ? (" · " + l.bidCount() + " ст.") : " мон.";
-        if (afterPriceX + font.width(unitOrBids) < ctaX - 4) {
+        if (afterPriceX + font.width(unitOrBids) < infoX - 3) {
             g.drawString(font, unitOrBids, afterPriceX, botY + 4,
                     auction && l.bidCount() > 0 ? Theme.BLUE : Theme.TEXT_MUTED, false);
         }
 
-        // Action button on the right
+        // Sky-Blue "Инфо" button immediately to the left of "Купить"
+        boolean infoHov = cardHover && Theme.inside(mx, my, infoX, botY, infoW, botH);
+        Theme.drawBlueButton(g, font, infoX, botY, infoW, botH, "Инфо", infoHov, true, l.id());
+
+        // Primary Action button on the right
         if (mine(l)) {
             Theme.drawGhostButton(g, font, ctaX, botY, ctaW, botH, "Ваш лот", false, false, false, false, l.id());
         } else {
@@ -1244,13 +1250,21 @@ public class MarketScreen extends Screen {
                 int cy = startY + row * (CARD_H + CARD_GAP);
                 if (Theme.inside(mx, my, cx, cy, cardW, CARD_H)) {
                     Lot lot = lots.get(i);
-                    if (mine(lot)) {
-                        setStatus("Это ваш собственный лот", true);
+                    int botY = cy + 39;
+                    int ctaW = 54;
+                    int ctaX = cx + cardW - 5 - ctaW;
+                    int infoW = 38;
+                    int infoX = ctaX - 3 - infoW;
+
+                    if (Theme.inside(mx, my, infoX, botY, infoW, 15)) {
+                        Theme.playClick();
+                        openDetailModal(lot);
                         return true;
                     }
-                    int botY = cy + 39;
-                    int ctaW = 62;
-                    int ctaX = cx + cardW - 5 - ctaW;
+                    if (mine(lot)) {
+                        setStatus("Это ваш собственный лот (нажми «Инфо» для описания и чата)", false);
+                        return true;
+                    }
                     if (Theme.inside(mx, my, ctaX, botY, ctaW, 15)) {
                         Theme.playClick();
                         openBuyModal(lot);
@@ -1343,6 +1357,12 @@ public class MarketScreen extends Screen {
         }
     }
 
+    private void openDetailModal(Lot lot) {
+        List<String> servers = deliveryServers(lot);
+        String target = targetServerFor(lot);
+        minecraft.setScreen(new LotDetailScreen(this, lot, pack, servers, target));
+    }
+
     private void openBuyModal(Lot lot) {
         if (!Session.loggedIn()) {
             setStatus("Войди в кабинет (или введи /login на сервере)", true);
@@ -1406,6 +1426,7 @@ public class MarketScreen extends Screen {
         t.add(Component.literal("Сервер лота: " + serverLabel(l.originServer())).withStyle(ChatFormatting.GRAY));
         t.add(Component.literal("Доставка по умолчанию: " + serverLabel(targetServerFor(l))).withStyle(ChatFormatting.GREEN));
         t.add(Component.literal("Выставлен: " + date(l.createdAt()) + " · #" + l.id()).withStyle(ChatFormatting.DARK_GRAY));
+        t.add(Component.literal("Нажми «Инфо» — описание, чат лота и график цен").withStyle(ChatFormatting.AQUA));
         return t;
     }
 

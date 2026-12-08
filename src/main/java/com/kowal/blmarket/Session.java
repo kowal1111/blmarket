@@ -65,11 +65,13 @@ public final class Session {
 
     private static void extractCoins(JsonObject j) {
         try {
-            if (j.has("bl_coins") && !j.get("bl_coins").isJsonNull()) blCoins = j.get("bl_coins").getAsLong();
+            if (j.has("bl_balance") && !j.get("bl_balance").isJsonNull()) blCoins = j.get("bl_balance").getAsLong();
+            else if (j.has("bl_coins") && !j.get("bl_coins").isJsonNull()) blCoins = j.get("bl_coins").getAsLong();
             else if (j.has("coins") && !j.get("coins").isJsonNull()) blCoins = j.get("coins").getAsLong();
             else if (j.has("user") && j.get("user").isJsonObject()) {
                 JsonObject u = j.getAsJsonObject("user");
-                if (u.has("bl_coins") && !u.get("bl_coins").isJsonNull()) blCoins = u.get("bl_coins").getAsLong();
+                if (u.has("bl_balance") && !u.get("bl_balance").isJsonNull()) blCoins = u.get("bl_balance").getAsLong();
+                else if (u.has("bl_coins") && !u.get("bl_coins").isJsonNull()) blCoins = u.get("bl_coins").getAsLong();
                 else if (u.has("coins") && !u.get("coins").isJsonNull()) blCoins = u.get("coins").getAsLong();
             }
         } catch (Exception ignored) {

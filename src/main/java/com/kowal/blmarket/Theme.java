@@ -526,6 +526,46 @@ public final class Theme {
     }
 
     /**
+     * Tactile 3D Sky-Blue Action Button ("Инфо" / Lot Analytics & Chat):
+     * Styled in bl-modern.ru's #5fb0ff sky-blue palette with smooth hover aura,
+     * metallic azure vertical gradient, icy top specular rim, and crisp white label.
+     */
+    public static void drawBlueButton(GuiGraphics g, Font font, int x, int y, int w, int h,
+                                      String label, boolean hovered, boolean enabled, int seed) {
+        float t = enabled ? hoverFactor(rectKey(x, y, w, h, seed ^ 0x3F89), hovered) : 0f;
+
+        if (!enabled) {
+            drawGradientRoundedBox(g, x, y, w, h, 0xFF162638, 0xFF101C2A, 0xFF20344A);
+            String fit = font.plainSubstrByWidth(label, Math.max(8, w - 6));
+            g.drawString(font, fit, x + (w - font.width(fit)) / 2, y + (h - 8) / 2, TEXT_FAINT, false);
+            return;
+        }
+
+        g.fill(x + 1, y + h, x + w - 1, y + h + 1, 0x42000000);
+        if (t > 0.02f) {
+            drawOuterGlow(g, x, y, w, h, 0x5FB0FF, (int) (46 * t));
+        }
+
+        int topFill = lerpColor(0xFF399BFF, 0xFF5CB3FF, t);
+        int botFill = lerpColor(0xFF1B65B8, 0xFF287CE0, t);
+        int topBorder = lerpColor(0xFF78C2FF, 0xFFA6D8FF, t);
+        int botBorder = lerpColor(0xFF134B8A, 0xFF1E63B5, t);
+
+        g.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, topFill, botFill);
+        drawBeveledRoundedBorder(g, x, y, w, h, topBorder, botBorder);
+
+        // Specular icy top sheen & deep bottom bevel
+        g.fill(x + 2, y + 1, x + w - 2, y + 2, lerpColor(0x38FFFFFF, 0x62FFFFFF, t));
+        g.fill(x + 2, y + h - 2, x + w - 2, y + h - 1, 0x30082244);
+
+        String fit = font.plainSubstrByWidth(label, Math.max(8, w - 6));
+        int tx = x + (w - font.width(fit)) / 2;
+        int ty = y + (h - 8) / 2;
+        g.drawString(font, fit, tx, ty + 1, 0x55071E3D, false);
+        g.drawString(font, fit, tx, ty, TEXT_WHITE, false);
+    }
+
+    /**
      * Glassmorphic Secondary / Ghost Pill Button (.btn.ghost):
      * - Smooth hover illumination & elevation shadow
      * - Subtle top-to-bottom dark navy glass gradient
