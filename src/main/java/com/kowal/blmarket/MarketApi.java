@@ -177,6 +177,13 @@ public final class MarketApi {
         return Http.post(API + "?action=bid", body);
     }
 
+    /** Cancel player's own active listing (returns item; food deposit is forfeited). */
+    public static CompletableFuture<Http.Result> cancelLot(int listingId) {
+        JsonObject body = new JsonObject();
+        body.addProperty("listing_id", listingId);
+        return Http.post(API + "?action=cancel", body);
+    }
+
     /** Balance and market settings for the logged-in player. */
     public static CompletableFuture<Http.Result> info() {
         return Http.get(API + "?action=info");

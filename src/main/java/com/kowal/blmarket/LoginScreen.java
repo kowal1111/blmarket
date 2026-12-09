@@ -95,7 +95,6 @@ public class LoginScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
-        if (parent instanceof MarketScreen ms) ms.tick();
         if (nick != null) nick.tick();
         if (pass != null) pass.tick();
     }

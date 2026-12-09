@@ -56,7 +56,14 @@ public class MarketScreen extends Screen {
     private static boolean helpOpen = false;
     private static List<Lot> lots = new ArrayList<>();
     private static List<Category> categories = new ArrayList<>();
+    private static final Map<String, List<Category>> CAT_CACHE = new HashMap<>();
+    private static final Map<String, Long> CAT_CACHE_TIME = new HashMap<>();
     private static final Map<String, ItemStack> ICONS = new HashMap<>();
+
+    private int armedCancelLotId = -1;
+    private long armedCancelUntilMs = 0;
+    private int cancellingLotId = -1;
+    private long lastManualRefreshMs = 0;
 
     private enum OpenMenu { NONE, PACK, DELIVERY, SERVER, CATEGORY, SORT, ACCOUNT }
 
@@ -377,9 +384,20 @@ public class MarketScreen extends Screen {
 
     private void loadCategories() {
         String forPack = pack;
+        long now = System.currentTimeMillis();
+        List<Category> cached = CAT_CACHE.get(forPack);
+        Long ts = CAT_CACHE_TIME.get(forPack);
+        if (cached != null && ts != null && (now - ts) < 180_000L) {
+            categories = cached;
+            return;
+        }
         MarketApi.categories(forPack).whenComplete((c, err) -> Minecraft.getInstance().execute(() -> {
-            if (c != null && forPack.equals(pack)) {
-                categories = c;
+            if (c != null) {
+                CAT_CACHE.put(forPack, c);
+                CAT_CACHE_TIME.put(forPack, System.currentTimeMillis());
+                if (forPack.equals(pack)) {
+                    categories = c;
+                }
             }
         }));
     }
@@ -437,6 +455,42 @@ public class MarketScreen extends Screen {
     private static boolean mine(Lot l) {
         String u = Session.user;
         return u != null && u.equalsIgnoreCase(l.seller());
+    }
+
+    void afterCancel(Lot lot, String message) {
+        setStatus(message, false);
+        lots = new ArrayList<>(lots);
+        lots.removeIf(x -> x.id() == lot.id());
+        clampScroll();
+        if (Session.loggedIn()) Session.refreshInfo();
+        if (minecraft != null && minecraft.player != null) {
+            minecraft.player.displayClientMessage(Component.literal("[BL Market] " + message).withStyle(ChatFormatting.GREEN), false);
+        }
+    }
+
+    private void cancelOwnLot(Lot lot) {
+        if (cancellingLotId != -1) return;
+        cancellingLotId = lot.id();
+        armedCancelLotId = -1;
+        setStatus("Снимаем лот #" + lot.id() + "…", false);
+        MarketApi.cancelLot(lot.id()).whenComplete((r, t) -> Minecraft.getInstance().execute(() -> {
+            cancellingLotId = -1;
+            if (t != null) {
+                setStatus("Нет связи с сайтом: " + Session.rootMessage(t), true);
+                return;
+            }
+            if (r.ok()) {
+                afterCancel(lot, r.message("Лот #" + lot.id() + " снят, предмет вернётся в игру"));
+            } else {
+                String m = r.message("Не удалось снять лот (HTTP " + r.status() + ")");
+                if (m.contains("Требуется вход")) {
+                    Session.user = null;
+                    minecraft.setScreen(new LoginScreen(this));
+                    return;
+                }
+                setStatus(m, true);
+            }
+        }));
     }
 
     void afterDeal(Lot lot, String message) {
@@ -958,9 +1012,13 @@ public class MarketScreen extends Screen {
         boolean infoHov = cardHover && Theme.inside(mx, my, infoX, botY, infoW, botH);
         Theme.drawBlueButton(g, font, infoX, botY, infoW, botH, "Инфо", infoHov, true, l.id());
 
-        // Primary Action button on the right
+        // Primary Action button on the right ("Снять" for own lot with 2-click confirm, else "Купить"/"Ставка")
         if (mine(l)) {
-            Theme.drawGhostButton(g, font, ctaX, botY, ctaW, botH, "Ваш лот", false, false, false, false, l.id());
+            boolean armed = armedCancelLotId == l.id() && System.currentTimeMillis() < armedCancelUntilMs;
+            boolean cancelling = cancellingLotId == l.id();
+            boolean ctaHov = cardHover && Theme.inside(mx, my, ctaX, botY, ctaW, botH);
+            String lbl = cancelling ? "…" : (armed ? "Точно?" : "Снять");
+            Theme.drawDangerButton(g, font, ctaX, botY, ctaW, botH, lbl, ctaHov, armed, !cancelling, l.id());
         } else {
             boolean ctaHov = cardHover && Theme.inside(mx, my, ctaX, botY, ctaW, botH);
             Theme.drawActionButton(g, font, ctaX, botY, ctaW, botH,
@@ -1208,9 +1266,13 @@ public class MarketScreen extends Screen {
         }
 
         if (Theme.inside(mx, my, refreshBtnX, toolbarY, 18, 18)) {
-            Theme.playClick();
-            if (Session.loggedIn()) Session.refreshInfo();
-            reload(false);
+            long now = System.currentTimeMillis();
+            if (!loading && now - lastManualRefreshMs >= 1200L) {
+                lastManualRefreshMs = now;
+                Theme.playClick();
+                if (Session.loggedIn()) Session.refreshInfo();
+                reload(false);
+            }
             return true;
         }
         if (Theme.inside(mx, my, srvSelX, toolbarY, srvSelW, 18)) {
@@ -1261,11 +1323,21 @@ public class MarketScreen extends Screen {
                         openDetailModal(lot);
                         return true;
                     }
-                    if (mine(lot)) {
-                        setStatus("Это ваш собственный лот (нажми «Инфо» для описания и чата)", false);
-                        return true;
-                    }
                     if (Theme.inside(mx, my, ctaX, botY, ctaW, 15)) {
+                        if (mine(lot)) {
+                            Theme.playClick();
+                            long now = System.currentTimeMillis();
+                            if (armedCancelLotId == lot.id() && now < armedCancelUntilMs) {
+                                cancelOwnLot(lot);
+                            } else {
+                                armedCancelLotId = lot.id();
+                                armedCancelUntilMs = now + 4000L;
+                                setStatus(lot.freshness() != null
+                                        ? "Нажми «Точно?» для снятия (залог за еду не возвращается)"
+                                        : "Нажми «Точно?» ещё раз, чтобы снять лот #" + lot.id(), false);
+                            }
+                            return true;
+                        }
                         Theme.playClick();
                         openBuyModal(lot);
                         return true;

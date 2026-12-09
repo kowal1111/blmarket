@@ -526,43 +526,83 @@ public final class Theme {
     }
 
     /**
-     * Tactile 3D Sky-Blue Action Button ("Инфо" / Lot Analytics & Chat):
-     * Styled in bl-modern.ru's #5fb0ff sky-blue palette with smooth hover aura,
-     * metallic azure vertical gradient, icy top specular rim, and crisp white label.
+     * Soft Pastel Periwinkle / Slate-Lavender Button ("Инфо" / Lot Analytics & Chat):
+     * Calm pastel glass look that complements dark navy cards and gold "Купить" without harsh saturation.
      */
     public static void drawBlueButton(GuiGraphics g, Font font, int x, int y, int w, int h,
                                       String label, boolean hovered, boolean enabled, int seed) {
         float t = enabled ? hoverFactor(rectKey(x, y, w, h, seed ^ 0x3F89), hovered) : 0f;
 
         if (!enabled) {
-            drawGradientRoundedBox(g, x, y, w, h, 0xFF162638, 0xFF101C2A, 0xFF20344A);
+            drawGradientRoundedBox(g, x, y, w, h, 0xFF161E2C, 0xFF101722, 0xFF222E42);
             String fit = font.plainSubstrByWidth(label, Math.max(8, w - 6));
             g.drawString(font, fit, x + (w - font.width(fit)) / 2, y + (h - 8) / 2, TEXT_FAINT, false);
             return;
         }
 
-        g.fill(x + 1, y + h, x + w - 1, y + h + 1, 0x42000000);
+        g.fill(x + 1, y + h, x + w - 1, y + h + 1, 0x38000000);
         if (t > 0.02f) {
-            drawOuterGlow(g, x, y, w, h, 0x5FB0FF, (int) (46 * t));
+            drawOuterGlow(g, x, y, w, h, 0x9BB5E8, (int) (28 * t));
         }
 
-        int topFill = lerpColor(0xFF399BFF, 0xFF5CB3FF, t);
-        int botFill = lerpColor(0xFF1B65B8, 0xFF287CE0, t);
-        int topBorder = lerpColor(0xFF78C2FF, 0xFFA6D8FF, t);
-        int botBorder = lerpColor(0xFF134B8A, 0xFF1E63B5, t);
+        int topFill = lerpColor(0xFF28354C, 0xFF354766, t);
+        int botFill = lerpColor(0xFF1C2638, 0xFF26344D, t);
+        int topBorder = lerpColor(0xFF6078A3, 0xFF8CA8D8, t);
+        int botBorder = lerpColor(0xFF3A4B69, 0xFF566E96, t);
 
         g.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, topFill, botFill);
         drawBeveledRoundedBorder(g, x, y, w, h, topBorder, botBorder);
 
-        // Specular icy top sheen & deep bottom bevel
-        g.fill(x + 2, y + 1, x + w - 2, y + 2, lerpColor(0x38FFFFFF, 0x62FFFFFF, t));
-        g.fill(x + 2, y + h - 2, x + w - 2, y + h - 1, 0x30082244);
+        // Soft pastel top reflection
+        g.fill(x + 2, y + 1, x + w - 2, y + 2, lerpColor(0x22DCE8FF, 0x3CFFFFFF, t));
 
         String fit = font.plainSubstrByWidth(label, Math.max(8, w - 6));
         int tx = x + (w - font.width(fit)) / 2;
         int ty = y + (h - 8) / 2;
-        g.drawString(font, fit, tx, ty + 1, 0x55071E3D, false);
-        g.drawString(font, fit, tx, ty, TEXT_WHITE, false);
+        g.drawString(font, fit, tx, ty, lerpColor(0xFFD6E4FA, TEXT_WHITE, t), false);
+    }
+
+    /**
+     * Soft Muted Rose / Danger Button ("Снять" / "Точно?" for cancelling own lot).
+     */
+    public static void drawDangerButton(GuiGraphics g, Font font, int x, int y, int w, int h,
+                                        String label, boolean hovered, boolean armed, boolean enabled, int seed) {
+        float t = enabled ? hoverFactor(rectKey(x, y, w, h, seed ^ 0x6D21), hovered) : 0f;
+
+        if (!enabled) {
+            drawGradientRoundedBox(g, x, y, w, h, 0xFF22161C, 0xFF181014, 0xFF342029);
+            String fit = font.plainSubstrByWidth(label, Math.max(8, w - 6));
+            g.drawString(font, fit, x + (w - font.width(fit)) / 2, y + (h - 8) / 2, TEXT_FAINT, false);
+            return;
+        }
+
+        g.fill(x + 1, y + h, x + w - 1, y + h + 1, 0x38000000);
+        if (armed || t > 0.02f) {
+            drawOuterGlow(g, x, y, w, h, 0xE04060, armed ? (int) (34 + 16 * t) : (int) (26 * t));
+        }
+
+        int topFill = armed
+                ? lerpColor(0xFFB8324E, 0xFFD94162, t)
+                : lerpColor(0xFF3A1D28, 0xFF4F2434, t);
+        int botFill = armed
+                ? lerpColor(0xFF8C2239, 0xFFA82B47, t)
+                : lerpColor(0xFF29141C, 0xFF381924, t);
+        int topBorder = armed
+                ? lerpColor(0xFFFF7A96, 0xFFFFA3B7, t)
+                : lerpColor(0xFF8C4156, 0xFFC25874, t);
+        int botBorder = armed
+                ? lerpColor(0xFF701A2C, 0xFF8F2239, t)
+                : lerpColor(0xFF592836, 0xFF7D374B, t);
+
+        g.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, topFill, botFill);
+        drawBeveledRoundedBorder(g, x, y, w, h, topBorder, botBorder);
+        g.fill(x + 2, y + 1, x + w - 2, y + 2, lerpColor(0x1EFFC2D0, 0x38FFFFFF, t));
+
+        String fit = font.plainSubstrByWidth(label, Math.max(8, w - 6));
+        int tx = x + (w - font.width(fit)) / 2;
+        int ty = y + (h - 8) / 2;
+        int fg = armed ? TEXT_WHITE : lerpColor(0xFFF2B6C4, TEXT_WHITE, t);
+        g.drawString(font, fit, tx, ty, fg, false);
     }
 
     /**

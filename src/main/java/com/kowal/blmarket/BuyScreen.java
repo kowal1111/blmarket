@@ -83,11 +83,11 @@ public class BuyScreen extends Screen {
         sumH = lot.isAuction() ? 58 : 42;
 
         if (lot.isAuction()) {
-            inputBoxW = 112;
+            inputBoxW = 82;
             inputBoxX = sumX + 8;
             inputBoxY = sumY + 34;
 
-            amount = new EditBox(font, inputBoxX + 14, inputBoxY + 5, inputBoxW - 20, 10, Component.literal("Ставка"));
+            amount = new EditBox(font, inputBoxX + 14, inputBoxY + 5, inputBoxW - 18, 10, Component.literal("Ставка"));
             amount.setBordered(false);
             amount.setFilter(s -> s.matches("\\d{0,12}"));
             amount.setTextColor(Theme.GOLD);
@@ -97,7 +97,7 @@ public class BuyScreen extends Screen {
 
             int cx = inputBoxX + inputBoxW + 5;
             int availW = (sumX + sumW - 8) - cx;
-            int cw = Math.max(24, (availW - 9) / 4);
+            int cw = Math.max(28, (availW - 9) / 4);
             for (int i = 0; i < 4; i++) {
                 chipBounds[i][0] = cx + i * (cw + 3);
                 chipBounds[i][1] = inputBoxY + 1;
@@ -125,7 +125,6 @@ public class BuyScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
-        if (parent != null) parent.tick();
         if (amount != null) amount.tick();
     }
 

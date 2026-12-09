@@ -43,6 +43,9 @@ public class LotDetailScreen extends Screen {
     private boolean loadingHistory = true;
     private String chatError = "";
     private boolean sendingChat;
+    private boolean armedCancel;
+    private long armedCancelUntilMs;
+    private boolean cancelling;
     private int pollTicks;
 
     // Layout coordinates
@@ -116,7 +119,9 @@ public class LotDetailScreen extends Screen {
         closeX = boxX + boxW - 24;
         closeY = boxY + 11;
 
-        quickBuyW = lot.isAuction() ? 64 : Math.min(110, font.width("Купить · " + MarketScreen.money(lot.price())) + 16);
+        quickBuyW = isMine()
+                ? 76
+                : (lot.isAuction() ? 64 : Math.min(110, font.width("Купить · " + MarketScreen.money(lot.price())) + 16));
         quickBuyX = closeX - 6 - quickBuyW;
         quickBuyY = boxY + 11;
 
@@ -204,7 +209,6 @@ public class LotDetailScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
-        if (parent != null) parent.tick();
         if (chatInput != null) chatInput.tick();
         pollTicks++;
         if (pollTicks % 140 == 0 && !sendingChat) { // refresh chat & bids every 7s, matching bl-modern.ru
@@ -269,8 +273,9 @@ public class LotDetailScreen extends Screen {
                 lot.isAuction() ? Theme.BORDER_AUCT : Theme.BORDER_HOVER);
         Theme.renderScaledItem(g, icon, boxX + 10, boxY + 5, 28, 1.25f);
 
-        boolean canQuickBuy = !isMine() && "active".equalsIgnoreCase(lotStatus);
-        int rightLimit = canQuickBuy ? (quickBuyX - 8) : (closeX - 8);
+        boolean activeLot = "active".equalsIgnoreCase(lotStatus);
+        boolean canQuickAction = activeLot;
+        int rightLimit = canQuickAction ? (quickBuyX - 8) : (closeX - 8);
         int maxTitleW = Math.max(40, rightLimit - (boxX + 44) - (lot.count() > 1 ? font.width(" ×" + lot.count()) : 0));
         String fitTitle = font.plainSubstrByWidth(displayTitle, maxTitleW);
         g.drawString(font, fitTitle, boxX + 44, boxY + 8, Theme.TEXT_WHITE, false);
@@ -293,10 +298,17 @@ public class LotDetailScreen extends Screen {
         g.drawString(font, font.plainSubstrByWidth(sub, Math.max(40, rightLimit - (boxX + 44))),
                 boxX + 44, boxY + 21, Theme.TEXT_MUTED, false);
 
-        if (canQuickBuy) {
-            String qbLabel = lot.isAuction() ? "Ставка" : ("Купить · " + MarketScreen.money(lot.price()));
-            Theme.drawActionButton(g, font, quickBuyX, quickBuyY, quickBuyW, 16, qbLabel,
-                    Theme.inside(mx, my, quickBuyX, quickBuyY, quickBuyW, 16), true, lot.isAuction(), false, lot.id());
+        if (canQuickAction) {
+            if (isMine()) {
+                boolean armed = armedCancel && System.currentTimeMillis() < armedCancelUntilMs;
+                String lbl = cancelling ? "…" : (armed ? "Точно?" : "Снять лот");
+                Theme.drawDangerButton(g, font, quickBuyX, quickBuyY, quickBuyW, 16, lbl,
+                        Theme.inside(mx, my, quickBuyX, quickBuyY, quickBuyW, 16), armed, !cancelling, lot.id());
+            } else {
+                String qbLabel = lot.isAuction() ? "Ставка" : ("Купить · " + MarketScreen.money(lot.price()));
+                Theme.drawActionButton(g, font, quickBuyX, quickBuyY, quickBuyW, 16, qbLabel,
+                        Theme.inside(mx, my, quickBuyX, quickBuyY, quickBuyW, 16), true, lot.isAuction(), false, lot.id());
+            }
         }
 
         boolean closeHov = Theme.inside(mx, my, closeX, closeY, 16, 16);
@@ -716,10 +728,34 @@ public class LotDetailScreen extends Screen {
             return true;
         }
 
-        boolean canQuickBuy = !isMine() && "active".equalsIgnoreCase(lotStatus);
-        if (canQuickBuy && Theme.inside(mx, my, quickBuyX, quickBuyY, quickBuyW, 16)) {
+        boolean activeLot = "active".equalsIgnoreCase(lotStatus);
+        if (activeLot && Theme.inside(mx, my, quickBuyX, quickBuyY, quickBuyW, 16)) {
             Theme.playClick();
-            if (!Session.loggedIn()) {
+            if (isMine()) {
+                if (cancelling) return true;
+                long now = System.currentTimeMillis();
+                if (armedCancel && now < armedCancelUntilMs) {
+                    cancelling = true;
+                    armedCancel = false;
+                    MarketApi.cancelLot(lot.id()).whenComplete((r, t) -> Minecraft.getInstance().execute(() -> {
+                        cancelling = false;
+                        if (t != null) {
+                            chatError = "Ошибка сети";
+                            return;
+                        }
+                        if (r.ok()) {
+                            parent.afterCancel(lot, r.message("Лот #" + lot.id() + " снят, предмет вернётся в игру"));
+                            minecraft.setScreen(parent);
+                        } else {
+                            chatError = r.message("Не удалось снять");
+                        }
+                    }));
+                } else {
+                    armedCancel = true;
+                    armedCancelUntilMs = now + 4000L;
+                    chatError = "Нажми «Точно?» для снятия";
+                }
+            } else if (!Session.loggedIn()) {
                 minecraft.setScreen(new LoginScreen(this));
             } else {
                 minecraft.setScreen(new BuyScreen(parent, lot, icon, deliveryServers, defaultTargetServer));
